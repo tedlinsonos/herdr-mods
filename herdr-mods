@@ -40,7 +40,8 @@ live_only() {
     while IFS= read -r f; do
       ignored "$f" && continue
       [[ -e $unit/mods/$mod/${f#"$live/mods/$mod/"} ]] || printf "%s\t%s\n" "$f" "$unit/mods/$mod/${f#"$live/mods/$mod/"}"
-    done < <(find "$live/mods/$mod" -type f -not -path '*/.*' | sort)
+    # Prune by name, not by -path: the live folder itself is under ~/.config.
+    done < <(find "$live/mods/$mod" -mindepth 1 -name '.*' -prune -o -type f -print | sort)
   done
 }
 
