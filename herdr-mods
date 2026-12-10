@@ -1,0 +1,125 @@
+#!/usr/bin/env bash
+# Keep the live Herdr config and this repo in step. The live files are copies,
+# so the live config can be ahead of the repo while a change is tried.
+#
+#   herdr-mods status            list files that differ between repo and live
+#   herdr-mods diff              show the differences (repo -> live)
+#   herdr-mods install [--force] copy repo -> live; refuses if a live file differs
+#   herdr-mods capture           copy live -> repo (also new files in tracked mods)
+#
+# HERDR_CONFIG overrides the live folder (default ~/.config/herdr-app).
+set -euo pipefail
+
+repo=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+live=${HERDR_CONFIG:-$HOME/.config/herdr-app}
+
+# Herdr writes these into each mod folder; they are not ours.
+ignored() { [[ $1 == */jsconfig.json || $1 == *.d.ts ]]; }
+
+# Each line: <repo path> <live path>, for every file the repo owns.
+pairs() {
+  [[ -f $repo/AGENTS.local.md ]] && printf "%s\t%s\n" "$repo/AGENTS.local.md" "$live/AGENTS.local.md"
+  local unit f
+  for unit in "$repo"/*/; do
+    unit=${unit%/}
+    [[ -d $unit/layouts || -d $unit/mods ]] || continue
+    while IFS= read -r f; do
+      ignored "$f" && continue
+      printf "%s\t%s\n" "$f" "$live/${f#"$unit/"}"
+    done < <(find "$unit/layouts" "$unit/mods" -type f 2>/dev/null | sort)
+  done
+}
+
+# Each line: <live path> <repo path>, for live files in a tracked mod that the repo lacks.
+live_only() {
+  local unit mod f
+  for mod in "$repo"/*/mods/*/; do
+    unit=${mod%/mods/*}
+    mod=${mod%/}; mod=${mod##*/}
+    [[ -d $live/mods/$mod ]] || continue
+    while IFS= read -r f; do
+      ignored "$f" && continue
+      [[ -e $unit/mods/$mod/${f#"$live/mods/$mod/"} ]] || printf "%s\t%s\n" "$f" "$unit/mods/$mod/${f#"$live/mods/$mod/"}"
+    done < <(find "$live/mods/$mod" -type f -not -path '*/.*' | sort)
+  done
+}
+
+rel() { echo "${1#"$repo/"}"; }
+
+status() {
+  local r l n=0
+  while IFS=$'\t' read -r r l; do
+    if [[ ! -e $l ]]; then echo "not installed  $(rel "$r")"; n=$((n + 1))
+    elif ! cmp -s "$r" "$l"; then echo "differs        $(rel "$r")"; n=$((n + 1))
+    fi
+  done < <(pairs)
+  while IFS=$'\t' read -r l r; do echo "live only      ${l#"$live/"}"; n=$((n + 1)); done < <(live_only)
+  ((n)) || echo "in step: repo and $live match"
+  return 0
+}
+
+differs() {
+  local r l
+  while IFS=$'\t' read -r r l; do [[ -e $l ]] && ! cmp -s "$r" "$l" && return 0; done < <(pairs)
+  [[ -n $(live_only) ]]
+}
+
+cmd_diff() {
+  local r l
+  while IFS=$'\t' read -r r l; do
+    [[ -e $l ]] || { echo "not installed: $(rel "$r")"; continue; }
+    diff -u --label "repo/$(rel "$r")" --label "live/${l#"$live/"}" "$r" "$l" || true
+  done < <(pairs)
+  while IFS=$'\t' read -r l r; do echo "live only: ${l#"$live/"}"; done < <(live_only)
+}
+
+install() {
+  local force=${1:-}
+  if differs && [[ $force != --force ]]; then
+    status
+    echo >&2 "herdr-mods: the live config differs from the repo. Run 'herdr-mods capture' to keep"
+    echo >&2 "the live change, or 'herdr-mods install --force' to replace it."
+    exit 1
+  fi
+  local r l copied=0
+  while IFS=$'\t' read -r r l; do
+    [[ -e $l ]] && cmp -s "$r" "$l" && continue
+    mkdir -p "$(dirname "$l")"
+    cp "$r" "$l"
+    echo "installed  $(rel "$r")"
+    copied=1
+  done < <(pairs)
+  ((copied)) || { echo "nothing to install"; return 0; }
+  check
+}
+
+capture() {
+  local r l copied=0
+  while IFS=$'\t' read -r r l; do
+    [[ -e $l ]] && ! cmp -s "$r" "$l" || continue
+    cp "$l" "$r"; echo "captured  $(rel "$r")"; copied=1
+  done < <(pairs)
+  while IFS=$'\t' read -r l r; do
+    mkdir -p "$(dirname "$r")"
+    cp "$l" "$r"; echo "captured  $(rel "$r") (new)"; copied=1
+  done < <(live_only)
+  ((copied)) || echo "nothing to capture"
+}
+
+# Run Herdr's check on each installed mod, when the app is here.
+check() {
+  command -v herdr-app >/dev/null || return 0
+  local mod
+  for mod in "$repo"/*/mods/*/; do
+    mod=${mod%/}; mod=${mod##*/}
+    herdr-app check "$live/mods/$mod"
+  done
+}
+
+case ${1:-status} in
+  status) status ;;
+  diff) cmd_diff ;;
+  install) install "${2:-}" ;;
+  capture) capture ;;
+  *) sed -n '5,8s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac
