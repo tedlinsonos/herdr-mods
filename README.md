@@ -8,7 +8,7 @@ brief to build the unit again, for example after a Herdr update.
 
 | Folder | What it does |
 |---|---|
-| `agents-sidebar/` | The default sidebar, with machine names on agents and a Snoozed section. |
+| `agents-sidebar/` | The default sidebar, with machine names on agents and a Snoozed section, and the host of the active space in the tab bar. |
 
 The live copies in `~/.config/herdr-app` are copied from this repo, not
 linked. See `AGENTS.md` for the workflow.

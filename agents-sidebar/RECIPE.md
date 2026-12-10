@@ -4,12 +4,21 @@ The default Herdr window, with two changes to the Agents list in the
 sidebar. Each agent shows the machine it runs on, so that spaces with the
 same name on two machines are easy to tell apart. In priority view, you can
 snooze an idle agent: it moves to a folded "Snoozed" section and stays
-there until the agent changes state.
+there until the agent changes state. The tab bar shows the machine of the
+active space.
 
 ## What you see
 
-All of the window is the same as the shipped `main` layout and `sheet-side`
-mod (0.1.21), except the Agents list:
+All of the window is the same as the shipped `main` layout, `sheet-side`
+and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
+
+- **Host chip (tab bar).** At the right of the tab row, before the Files
+  and Changes buttons, a chip shows the machine of the active space: a
+  `monitor.svg` icon and this computer's hostname for a local space, a
+  `server.svg` icon and the machine name for a remote space. 11.5 pt, theme
+  `muted` text on `raised`, as the "more tabs" chip. When the row is
+  narrow, the chip goes before the active tab gets smaller, but after the
+  Files and Changes labels and icons.
 
 - **Machine label.** Each agent row shows the name of its machine at the
   right of the title: 10 pt, theme `dim` color. Agents on this computer
@@ -68,6 +77,14 @@ mod (0.1.21), except the Agents list:
   - `writeSnooze()` and `clearStaleSnooze()` write the label with
     `hc(["label", <address>, "herdr.snoozed=<value>"])`.
 - `herdr` functions: `agents`, `terminals`, `exec`, `hc`, `setAgentOrder`.
+- `herdr-app do mod.clone '{"name":"sheet-tabs","as":"agents-tabs"}'`, then
+  change the layout's `"mod": "sheet-tabs"` block to `"agents-tabs"`. The
+  changes are in `mods/agents-tabs/main.js`, class `Tabs`:
+  - `init()`: `this.host` from `exec("hostname", [])`.
+  - `render()`: `host` is `space.machine ?? this.host` (`machine` is null
+    for this computer). An estimated chip width comes off `tabRoom` before
+    the panel buttons get room. The `tab-host` chip is the first child of
+    the right-hand group.
 
 ## Watch out
 
@@ -79,11 +96,16 @@ mod (0.1.21), except the Agents list:
 - The mod's `localStorage` belongs to the mod's name. A rename resets the
   fold of "Idle" and "Snoozed" and the helper folds. Snoozes and pins stay,
   because they are core labels.
-- Do not edit the shipped `sheet-side`: Herdr restores it on each start.
+- Do not edit the shipped `sheet-side` or `sheet-tabs`: Herdr restores them
+  on each start.
+- The layout's `preview` still points to `mods/sheet-tabs/preview.svg`.
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/agents-sidebar` passes.
+- `herdr-app check ~/.config/herdr-app/mods/agents-sidebar` and
+  `.../mods/agents-tabs` pass.
+- The tab bar shows this computer's hostname for a local space, and the
+  machine name for a remote space.
 - `herdr-app status` shows `"layout": "agents-sidebar"`.
 - In priority view, local rows show this computer's hostname and remote
   rows show their machine.
