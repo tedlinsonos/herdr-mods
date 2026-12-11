@@ -30,6 +30,8 @@ function spaceLocations(sp, ps) {
   });
   return { spaceByTab, locations };
 }
+// Settled tabs count too: this layout lists every tab.
+const tabCount = (s) => s.tabs?.length ?? 0;
 const RAIL_CELL = 32;
 // A space's name and its git tail never shrink below this, so a short one ("api")
 // stays readable instead of turning into an ellipsis next to a long branch.
@@ -577,7 +579,11 @@ export class SpaceList {
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
           .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1()),
+          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .when(tabCount(w) > 1, el => el.child(h_flex().flex_none().gap(3).items_center().text_size(11.5).text_color(t.dim)
+            .tooltip(`${tabCount(w)} tabs`)
+            .child(svg("mods/workspace-chrome/layers.svg").size(11).flex_none())
+            .child(String(tabCount(w))))),
       );
   }
 
@@ -595,7 +601,7 @@ export class SpaceList {
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
       .on_mouse_down("right", () => this.menu(w))
-      .tooltip(w.name)
+      .tooltip(tabCount(w) > 1 ? `${w.name} · ${tabCount(w)} tabs` : w.name)
       // The same mark as the open list (the color dot a size up), so a folded space is still recognised.
       .child(lettersOn() ? letterMark(w.name, fill, 18, 10.5)
         : emoji ? div().text_size(14).child(emoji)

@@ -1,7 +1,7 @@
 # Agents sidebar
 
 The default Herdr window, with two changes to the Agents list in the
-sidebar. Each agent shows the machine it runs on, so that spaces with the
+sidebar, and a tab count in the Spaces list. Each agent shows the machine it runs on, so that spaces with the
 same name on two machines are easy to tell apart. In priority view, you can
 snooze an idle agent: it moves to a folded "Snoozed" section and stays
 there until the agent changes state. The tab bar shows the machine of the
@@ -10,7 +10,7 @@ active space.
 ## What you see
 
 All of the window is the same as the shipped `main` layout, `sheet-side`
-and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
+and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the host chip:
 
 - **Host chip (tab bar).** At the right of the tab row, before the Files
   and Changes buttons, a chip shows the machine of the active space: a
@@ -19,6 +19,13 @@ and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
   `muted` text on `raised`, as the "more tabs" chip. When the row is
   narrow, the chip goes before the active tab gets smaller, but after the
   Files and Changes labels and icons.
+
+- **Tab count (Spaces list).** A space with two or more tabs shows
+  `layers.svg` (11 px) and the count at the right of its row, after the
+  git tail: 11.5 pt, theme `dim`, tooltip `<n> tabs`. It never shrinks.
+  The count includes settled tabs. In the rail, the tooltip is
+  `<space> · <n> tabs`. A space takes its repo and branch from its first
+  pane, so the count tells you that other tabs can be in other folders.
 
 - **Machine label.** Each agent row shows the name of its machine at the
   right of the title: 10 pt, theme `dim` color. Agents on this computer
@@ -64,7 +71,8 @@ and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
   change the four `"mod": "sheet-side"` blocks to `"agents-sidebar"`.
 - `herdr-app do mod.clone '{"name":"sheet-side","as":"agents-sidebar"}'`.
   `mod.clone` also renames the overlay mod in `main.js` and `spaces.js`.
-- All changes are in `mods/agents-sidebar/agents.js`, class `AgentList`:
+- Changes to the Agents list are in `mods/agents-sidebar/agents.js`,
+  class `AgentList`:
   - Constructor: `this.host` from `exec("hostname", [])`;
     `this.snoozedOpen`, `this.snoozeOverride` (the click shows before the
     label write is done) and `this.clearing` (one clear for each stale
@@ -76,6 +84,9 @@ and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
     `status-snoozed`, and give that group its own fold.
   - `writeSnooze()` and `clearStaleSnooze()` write the label with
     `hc(["label", <address>, "herdr.snoozed=<value>"])`.
+- The tab count is in `mods/agents-sidebar/spaces.js`: `tabCount()`
+  (`spaces()[i].tabs.length`), the chip at the end of `row()`, and the
+  tooltip in `compact()`.
 - `herdr` functions: `agents`, `terminals`, `exec`, `hc`, `setAgentOrder`.
 - `herdr-app do mod.clone '{"name":"sheet-tabs","as":"agents-tabs"}'`, then
   change the layout's `"mod": "sheet-tabs"` block to `"agents-tabs"`. The
@@ -109,6 +120,8 @@ and `sheet-tabs` mods (0.1.21), except the Agents list and the host chip:
 - `herdr-app status` shows `"layout": "agents-sidebar"`.
 - In priority view, local rows show this computer's hostname and remote
   rows show their machine.
+- A space with two or more tabs shows the layers icon and its count; a
+  space with one tab shows none.
 - In grouped view, each header is `<space> · <machine>`, and only pinned
   rows show a machine label.
 - Snooze an idle agent: it moves to "Snoozed", and
