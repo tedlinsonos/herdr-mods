@@ -5,12 +5,13 @@ sidebar, and a tab count in the Spaces list. Each agent shows the machine it run
 same name on two machines are easy to tell apart. In priority view, you can
 snooze an idle agent: it moves to a folded "Snoozed" section and stays
 there until the agent changes state. The tab bar shows the machine of the
-active space.
+active space, and its "+" starts new work in the space's folder.
 
 ## What you see
 
-All of the window is the same as the shipped `main` layout, `sheet-side`
-and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the host chip:
+All of the window is the same as the shipped `main` layout, `sheet-side`,
+`sheet-tabs` and `new-menu` mods (0.1.21), except the Agents list, the tab
+count, the host chip, the new space buttons and the tab bar "+" menu:
 
 - **Host chip (tab bar).** At the right of the tab row, before the Files
   and Changes buttons, a chip shows the machine of the active space: a
@@ -32,8 +33,14 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
   It and the "New space there" row start the space in that machine's home,
   never in the focused folder. The "+" in the Spaces heading shows only where
   no machine header does (the rail, or no remote machines). It is 44 px wide
-  when not narrow and starts in `~` on the active space's machine. For a
-  space in the focused folder, use the tab bar "+" → "New space".
+  when not narrow and starts in `~` on the active space's machine.
+
+- **Tab bar "+" menu.** Terminal, the agents, "New space", "New worktree…"
+  and "Open worktree…" start in the active space's folder: its first
+  terminal's live folder (the folder the Spaces list names it after), else
+  the folder it was made in. They do not use the focused pane's folder.
+  "New space" also uses the active space's machine. `ctrl-shift-t` is
+  Herdr's `tab.new`, so it still starts in the focused pane's folder.
 
 - **Machine label.** Each agent row shows the name of its machine at the
   right of the title: 10 pt, theme `dim` color. Agents on this computer
@@ -108,6 +115,13 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
     for this computer). An estimated chip width comes off `tabRoom` before
     the panel buttons get room. The `tab-host` chip is the first child of
     the right-hand group.
+  - The `tab-new` button opens `agents-new-menu`, not `new-menu`.
+- `herdr-app do mod.clone '{"name":"new-menu","as":"agents-new-menu"}'`. In
+  `render()` of `mods/agents-new-menu/main.js`, `folder` is the space's
+  folder, with the same rule as `place()` in `mods/agents-sidebar/spaces.js`
+  (a copy, not an import). Each row passes it:
+  `tab.new {space, folder}`, `space.new {machine, folder}` (no arguments
+  when no space is active) and the worktree dialog's `folder` prop.
 
 ## Watch out
 
@@ -119,14 +133,14 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
 - The mod's `localStorage` belongs to the mod's name. A rename resets the
   fold of "Idle" and "Snoozed" and the helper folds. Snoozes and pins stay,
   because they are core labels.
-- Do not edit the shipped `sheet-side` or `sheet-tabs`: Herdr restores them
-  on each start.
+- Do not edit the shipped `sheet-side`, `sheet-tabs` or `new-menu`: Herdr
+  restores them on each start.
 - The layout's `preview` still points to `mods/sheet-tabs/preview.svg`.
 
 ## Done when
 
-- `herdr-app check ~/.config/herdr-app/mods/agents-sidebar` and
-  `.../mods/agents-tabs` pass.
+- `herdr-app check ~/.config/herdr-app/mods/agents-sidebar`,
+  `.../mods/agents-tabs` and `.../mods/agents-new-menu` pass.
 - The tab bar shows this computer's hostname for a local space, and the
   machine name for a remote space.
 - `herdr-app status` shows `"layout": "agents-sidebar"`.
@@ -136,6 +150,9 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
   space with one tab shows none.
 - Focus a terminal in a folder, then click the "+" of its machine: the new
   space starts in `~`. Also for a remote machine.
+- In a space whose first pane is in folder A, focus a pane in folder B,
+  then click the tab bar "+": Terminal, an agent and "New space" start in
+  A, and "New worktree…" uses A's repo. `ctrl-shift-t` starts in B.
 - The Spaces heading has no "+" when there are remote machines and the
   sidebar is wide; it has one in the rail.
 - In grouped view, each header is `<space> · <machine>`, and only pinned
