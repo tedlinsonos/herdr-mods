@@ -27,6 +27,14 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
   `<space> · <n> tabs`. A space takes its repo and branch from its first
   pane, so the count tells you that other tabs can be in other folders.
 
+- **New space buttons (Spaces list).** Each connected machine header has a
+  `plus.svg` (12 px) button of 26×22, tooltip `New space in ~ on <machine>`.
+  It and the "New space there" row start the space in that machine's home,
+  never in the focused folder. The "+" in the Spaces heading shows only where
+  no machine header does (the rail, or no remote machines). It is 44 px wide
+  when not narrow and starts in `~` on the active space's machine. For a
+  space in the focused folder, use the tab bar "+" → "New space".
+
 - **Machine label.** Each agent row shows the name of its machine at the
   right of the title: 10 pt, theme `dim` color. Agents on this computer
   show this computer's hostname (`local` until `hostname` replies). The
@@ -87,6 +95,10 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
 - The tab count is in `mods/agents-sidebar/spaces.js`: `tabCount()`
   (`spaces()[i].tabs.length`), the chip at the end of `row()`, and the
   tooltip in `compact()`.
+- The new space buttons use `newSpaceAtHome()` in
+  `mods/agents-sidebar/spaces.js`: `space.new` with `folder: ""` is home;
+  with no folder, it is the focused folder, and `"~"` fails. The heading "+"
+  is in `spaceList()` in `main.js`, and reads `SpaceList.hasRemote`.
 - `herdr` functions: `agents`, `terminals`, `exec`, `hc`, `setAgentOrder`.
 - `herdr-app do mod.clone '{"name":"sheet-tabs","as":"agents-tabs"}'`, then
   change the layout's `"mod": "sheet-tabs"` block to `"agents-tabs"`. The
@@ -122,6 +134,10 @@ and `sheet-tabs` mods (0.1.21), except the Agents list, the tab count and the ho
   rows show their machine.
 - A space with two or more tabs shows the layers icon and its count; a
   space with one tab shows none.
+- Focus a terminal in a folder, then click the "+" of its machine: the new
+  space starts in `~`. Also for a remote machine.
+- The Spaces heading has no "+" when there are remote machines and the
+  sidebar is wide; it has one in the rail.
 - In grouped view, each header is `<space> · <machine>`, and only pinned
   rows show a machine label.
 - Snooze an idle agent: it moves to "Snoozed", and
