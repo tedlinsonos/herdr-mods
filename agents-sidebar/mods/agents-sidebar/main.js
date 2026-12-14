@@ -1,7 +1,8 @@
 import { View, div, image } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
 import { agents, checking, keys, layout, openOverlay, props, run, spaces, theme, updates, window } from "herdr";
-import { AgentList, groupedBySpace } from "./agents.js";
+import { AgentList } from "./agents.js";
+import { groupedBySpace } from "./snooze.js";
 import { SidebarMenu, formatShortcut, icon } from "./menus.js";
 import { SpaceList, newSpaceAtHome } from "./spaces.js";
 import { SIDEBAR, DEFAULT_SIDEBAR_WIDTH, expanded, findNode, sidebarMode, rememberWidth, toggleSidebar } from "./sidebar.js";

@@ -5,7 +5,8 @@
 
 import { div, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
+import { snoozedPlaces } from "./snooze.js";
 
 // A new space in the home folder of machine m (null: this computer). With no folder,
 // space.new starts in the focused terminal's folder when it is on m; "" means home.
@@ -536,6 +537,7 @@ export class SpaceList {
 
   row({ w, i, g, tree }, t, fill, fromIndex, sp) {
     const on = w.active;
+    const snoozed = this.snoozed.has(w.id);
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
     return v_flex()
@@ -587,12 +589,14 @@ export class SpaceList {
           .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : snoozed ? t.dim : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
           .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
           .when(tabCount(w) > 1, el => el.child(h_flex().flex_none().gap(3).items_center().text_size(11.5).text_color(t.dim)
             .tooltip(`${tabCount(w)} tabs`)
             .child(svg("mods/workspace-chrome/layers.svg").size(11).flex_none())
-            .child(String(tabCount(w))))),
+            .child(String(tabCount(w)))))
+          .when(snoozed, el => el.child(h_flex().flex_none().items_center().text_color(t.dim).tooltip("All agents snoozed")
+            .child(svg("mods/workspace-chrome/clock.svg").size(11)))),
       );
   }
 
@@ -643,6 +647,7 @@ export class SpaceList {
       changed = true;
     }
     if (changed) setShared("space.colors", colors);
+    this.snoozed = snoozedPlaces(agents(), terminals()).spaces;
     return this.grouped(t, collapsed, sp, ms, colors);
   }
 }

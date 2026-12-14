@@ -1,14 +1,11 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, shared, setAgentOrder, window, layoutOptions, exec } from "herdr";
+import { agents, terminals, panes, focused, spaces, hc, run, setAgentOrder, window, layoutOptions, exec } from "herdr";
+import { SNOOZE, groupedBySpace, isSnoozed } from "./snooze.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
 const sections = { blocked: "Needs you", done: "Done", working: "Working", idle: "Idle", snoozed: "Snoozed" };
-// A snooze holds the agent's `since` when it was snoozed. Looking at an agent leaves `since` alone; any
-// state change (a prompt you send, or the agent on its own) moves it, so the label no longer matches.
-const SNOOZE = "herdr.snoozed";
-export const groupedBySpace = () => shared("agents.sort") === "grouped";
 
 // Keep the same title rules as the shipped Agents list.
 const clean = s => (s ?? "").replace(/^(?:\[ [!.] \] |[✋⏳]\uFE0F?(?=\s)|(?!(?:\p{Emoji}\uFE0F|[#*]\u20E3))[^\p{L}\p{N}\p{Ps}\p{Pi}\p{Emoji_Presentation}])+/u, "").trim();
@@ -324,9 +321,8 @@ export class AgentList {
       const value = this.snoozeOverride.has(a.address) ? this.snoozeOverride.get(a.address) : stored;
       if (this.snoozeOverride.get(a.address) === stored) this.snoozeOverride.delete(a.address);
       const idle = a.status === "idle";
-      const matches = this.snoozeOverride.has(a.address) || stored === String(a.since);
-      // Grouped mode and pins ignore snoozes; only idle agents can be snoozed.
-      item.snoozed = byPriority && !a.pinned && idle && item.state === "idle" && value !== "" && matches;
+      // Grouped mode ignores snoozes; a busy helper keeps its agent out of "Snoozed".
+      item.snoozed = byPriority && item.state === "idle" && isSnoozed(a, value, this.snoozeOverride.has(a.address));
       if (stored !== "" && !this.snoozeOverride.has(a.address) && stored !== String(a.since ?? "")) this.clearStaleSnooze(a.address);
       // An agent with no `since` (older remote cores) has nothing to compare, so it offers no snooze.
       item.snooze = byPriority && !a.pinned && idle && item.state === "idle" && a.since != null ? { on: item.snoozed } : null;
