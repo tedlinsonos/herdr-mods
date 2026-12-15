@@ -6,13 +6,15 @@ same name on two machines are easy to tell apart. In priority view, you can
 snooze an idle agent: it moves to a folded "Snoozed" section and stays
 there until the agent changes state. A space or tab where all agents are
 snoozed shows a clock. The tab bar shows the machine of the
-active space, and its "+" starts new work in the space's folder.
+active space, and its "+" starts new work in the space's folder. The
+Changes pane shows diffs with GitHub's colors.
 
 ## What you see
 
 All of the window is the same as the shipped `main` layout, `sheet-side`,
-`sheet-tabs` and `new-menu` mods (0.1.21), except the Agents list, the tab
-count, the host chip, the new space buttons, the snooze marks and the tab bar "+" menu:
+`sheet-tabs`, `new-menu` and `changes` mods (0.1.21), except the Agents list, the tab
+count, the host chip, the new space buttons, the snooze marks, the tab bar "+" menu
+and the diff colors:
 
 - **Host chip (tab bar).** At the right of the tab row, before the Files
   and Changes buttons, a chip shows the machine of the active space: a
@@ -42,6 +44,12 @@ count, the host chip, the new space buttons, the snooze marks and the tab bar "+
   the folder it was made in. They do not use the focused pane's folder.
   "New space" also uses the active space's machine. `ctrl-shift-t` is
   Herdr's `tab.new`, so it still starts in the focused pane's folder.
+
+- **Diff colors (Changes pane).** Added and removed lines use GitHub dark's
+  green and red, not the theme's ANSI colors, in three strengths: the line
+  (15%), its line-number gutter (30%) and the changed words (40%). A colored
+  `+` or `−` follows the line number. The shipped tint (9%) made the two
+  kinds of line look the same, mostly with protan color vision.
 
 - **Machine label.** Each agent row shows the name of its machine at the
   right of the title: 10 pt, theme `dim` color. Agents on this computer
@@ -142,6 +150,15 @@ count, the host chip, the new space buttons, the snooze marks and the tab bar "+
   `tab.new {space, folder}`, `space.new {machine, folder}` (no arguments
   when no space is active) and the worktree dialog's `folder` prop.
 
+- `herdr-app do mod.clone '{"name":"changes","as":"agents-changes"}'`, then
+  change the layout's `"mod": "changes"` block to `"agents-changes"`. In
+  `mods/agents-changes/main.js`: `DIFF_TINT` holds the colors;
+  `markWords()` (called from `diffRows()`) pairs the n-th "-" row of a block
+  with the n-th "+" row after it and marks the span between their common
+  prefix and suffix; `diffRow()` draws the gutter and sign, `lineText()`
+  the marked span. The diff's minimum width in `render()` has room for the
+  sign.
+
 ## Watch out
 
 - An agent's address has a `<machine>/` prefix only when it is remote. Use
@@ -152,7 +169,7 @@ count, the host chip, the new space buttons, the snooze marks and the tab bar "+
 - The mod's `localStorage` belongs to the mod's name. A rename resets the
   fold of "Idle" and "Snoozed" and the helper folds. Snoozes and pins stay,
   because they are core labels.
-- Do not edit the shipped `sheet-side`, `sheet-tabs` or `new-menu`: Herdr
+- Do not edit the shipped `sheet-side`, `sheet-tabs`, `new-menu` or `changes`: Herdr
   restores them on each start.
 - Change `snooze.js` in one mod, then copy it to the other: `cmp` the two
   files before a capture.
