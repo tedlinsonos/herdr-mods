@@ -52,6 +52,11 @@ const repoName = (common) => {
   const own = base(common);
   return own === ".bare" ? base(common.slice(0, -own.length - 1)) : own.replace(/\.git$/, "");
 };
+// A worktree space's own part: its name after the repo's ("pdsw-s2.gunit-x" -> "gunit-x"), else its branch.
+export function worktreePart(name, repo, branch) {
+  const rest = name.startsWith(repo) ? name.slice(repo.length).replace(/^[-_. /]+/, "") : name;
+  return rest && rest !== repo ? rest : branch;
+}
 // Shared key: space id -> { repo, linked, branch }, for the Agents list's tags. The agents part
 // is another copy of this mod and does not see this copy's module state.
 export const SPACE_GIT = "agents-sidebar.spaceGit";
@@ -519,7 +524,8 @@ export class SpaceList {
   // Only what's unusual, after the name: "herdr \u00b7 spike \u21912 \u21931". The repo or
   // branch goes when the name already says it (a worktree is named after its branch),
   // and master/main go: nearly every space is on one. When the row is full, it
-  // and the name both start from their text's width and give way in proportion.
+  // and the name both start from their text's width and give way in proportion
+  // (in a nested worktree row, the tail gives way first).
   gitTail(g, tree, name, t) {
     const raw = g.branch ?? "detached";
     const fullName = name.toLowerCase();
@@ -532,9 +538,13 @@ export class SpaceList {
     const branch = same(raw) || raw === "master" || raw === "main" ? "" : raw;
     const repo = tree || same(g.name) ? "" : g.name;
     const where = [repo, branch].filter(Boolean).join(" \u00b7 ");
+    // Under its repo the worktree name is short and says more than its branch, so the
+    // branch gives way first; the arrows keep their place.
+    const arrows = g.ahead > 0 || g.behind > 0;
     return h_flex()
       .flex_auto()
-      .min_w(where ? SIDE_MIN : 0)
+      .when(tree, el => el.flex_shrink(1000))
+      .min_w(where && (!tree || arrows) ? SIDE_MIN : 0)
       .gap(5)
       .justify_end()
       .items_center()
@@ -550,9 +560,12 @@ export class SpaceList {
     const snoozed = this.snoozed.has(w.id);
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
+    // A nested worktree sits under its repo's row, so the repo part of its name goes.
+    const name = tree ? worktreePart(w.name, g.name, g.branch) : emoji ? w.name.slice(emoji.length).trimStart() : w.name;
     return v_flex()
       .relative()
       .id(`space-${w.id}`)
+      .when(name !== w.name, el => el.tooltip(w.name))
       .px(8)
       .h(tree ? 28 : 30)
       .flex_none()
@@ -599,8 +612,8 @@ export class SpaceList {
           .when(!tree && letters, el => el.child(letterMark(w.name, fill, 18, 10.5)))
           .when(!tree && !letters, el => el.child(h_flex().w(15).flex_none().items_center().justify_center()
             .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(fill))))
-          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : snoozed ? t.dim : t.muted).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
-          .child(g ? this.gitTail(g, tree, w.name, t) : div().flex_1())
+          .child(div().flex_initial().min_w(SIDE_MIN).truncate().text_color(on ? t.foreground : snoozed ? t.dim : t.muted).child(name))
+          .child(g ? this.gitTail(g, tree, name, t) : div().flex_1())
           .when(tabCount(w) > 1, el => el.child(h_flex().flex_none().gap(3).items_center().text_size(11.5).text_color(t.dim)
             .tooltip(`${tabCount(w)} tabs`)
             .child(svg("mods/workspace-chrome/layers.svg").size(11).flex_none())

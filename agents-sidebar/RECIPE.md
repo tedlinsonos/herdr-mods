@@ -32,6 +32,11 @@ and the diff colors:
   `<space> · <n> tabs`. A space takes its repo and branch from its first
   pane, so the count tells you that other tabs can be in other folders.
 
+- **Worktree rows (Spaces list).** A worktree row nested under its repo's
+  row shows only its own part of the space name (`pdsw-s2.dsmf` → `dsmf`,
+  with the full name as the tooltip). Its git tail shrinks before the name.
+  The Agents list uses the same `worktreePart` from `spaces.js`.
+
 - **New space buttons (Spaces list).** Each connected machine header has a
   `plus.svg` (12 px) button of 26×22, tooltip `New space in ~ on <machine>`.
   It and the "New space there" row start the space in that machine's home,

@@ -3,7 +3,7 @@ import { h_flex } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, machines, hc, run, setAgentOrder, window, layoutOptions, exec, shared } from "herdr";
 import { SNOOZE, groupedBySpace, isSnoozed } from "./snooze.js";
 import { shorten } from "./shorten.js";
-import { SPACE_GIT } from "./spaces.js";
+import { SPACE_GIT, worktreePart } from "./spaces.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -44,11 +44,6 @@ function labelsFor(list) {
   return labels;
 }
 
-// A worktree space's own part: its name after the repo's ("pdsw-s2.gunit-x" -> "gunit-x"), else its branch.
-function worktreePart(name, g) {
-  const rest = name.startsWith(g.repo) ? name.slice(g.repo.length).replace(/^[-_. /]+/, "") : name;
-  return rest && rest !== g.repo ? rest : g.branch;
-}
 const norm = s => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 // What leads a row, and the space tag after it: the repo's short name, plus a branch icon and the
@@ -57,7 +52,7 @@ function spaceTag(a, detail, short) {
   const g = short.git[a.space];
   const repo = short.repos.get(g?.repo ?? a.space_name) ?? "";
   if (!g?.linked) return { lead: detail ?? a.space_name, repo: detail ? repo : "", tree: null };
-  const part = worktreePart(a.space_name, g);
+  const part = worktreePart(a.space_name, g.repo, g.branch);
   const lead = detail ?? part;
   return { lead, repo, tree: norm(lead).includes(norm(part)) ? "" : short.trees.get(g.repo)?.get(part) || part };
 }
@@ -305,7 +300,7 @@ export class AgentList {
     return h_flex().min_w(0).gap(1).items_center().font_medium()
       .when(Boolean(repo), el => el.child(div().flex_none().child(repo)))
       .child(svg("mods/workspace-chrome/branch.svg").size(11).flex_none())
-      .child(div().min_w(0).truncate().child(worktreePart(a.space_name, g)));
+      .child(div().min_w(0).truncate().child(worktreePart(a.space_name, g.repo, g.branch)));
   }
 
   subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
@@ -393,7 +388,7 @@ export class AgentList {
       const g = git[s.id];
       if (!g?.linked) continue;
       if (!parts.has(g.repo)) parts.set(g.repo, new Set());
-      parts.get(g.repo).add(worktreePart(s.name, g));
+      parts.get(g.repo).add(worktreePart(s.name, g.repo, g.branch));
     }
     // Short tags compare every repo and every known machine, not only the rows shown, so a tag
     // does not change when an agent comes or goes. A set of one gives "" (no tag).
