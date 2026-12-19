@@ -1,7 +1,9 @@
 import { div, image, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, hc, run, setAgentOrder, window, layoutOptions, exec } from "herdr";
+import { agents, terminals, panes, focused, spaces, machines, hc, run, setAgentOrder, window, layoutOptions, exec, shared } from "herdr";
 import { SNOOZE, groupedBySpace, isSnoozed } from "./snooze.js";
+import { shorten } from "./shorten.js";
+import { SPACE_GIT } from "./spaces.js";
 
 const rank = { blocked: 4, done: 3, working: 2, idle: 1 };
 const urgency = status => rank[status] ?? 0;
@@ -40,6 +42,32 @@ function labelsFor(list) {
     if (entry.detail === null && seen.get(entry.key) > 1) entry.detail = entry.label;
   }
   return labels;
+}
+
+// A worktree space's own part: its name after the repo's ("pdsw-s2.gunit-x" -> "gunit-x"), else its branch.
+function worktreePart(name, g) {
+  const rest = name.startsWith(g.repo) ? name.slice(g.repo.length).replace(/^[-_. /]+/, "") : name;
+  return rest && rest !== g.repo ? rest : g.branch;
+}
+const norm = s => (s ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// What leads a row, and the space tag after it: the repo's short name, plus a branch icon and the
+// worktree part for a linked worktree. The worktree part is left out where the lead already says it.
+function spaceTag(a, detail, short) {
+  const g = short.git[a.space];
+  const repo = short.repos.get(g?.repo ?? a.space_name) ?? "";
+  if (!g?.linked) return { lead: detail ?? a.space_name, repo: detail ? repo : "", tree: null };
+  const part = worktreePart(a.space_name, g);
+  const lead = detail ?? part;
+  return { lead, repo, tree: norm(lead).includes(norm(part)) ? "" : short.trees.get(g.repo)?.get(part) || part };
+}
+
+// The machine's icon and short name; null when there is only one machine.
+function machineTag(t, a, short, host) {
+  const name = short.machines.get(host) ?? "";
+  return name ? h_flex().flex_none().gap(2).items_center().text_size(10.5).text_color(t.dim)
+    .child(svg(`mods/workspace-chrome/${a.address.includes("/") ? "server" : "monitor"}.svg`).size(10).flex_none())
+    .child(name) : null;
 }
 
 function age(ms) {
@@ -205,7 +233,7 @@ export class AgentList {
     if (this.persist) localStorage.setItem("agents.changed", JSON.stringify(this.changed));
   }
 
-  row(t, a, { label, detail }, members, now, byPriority, folded, forced, snooze) {
+  row(t, a, { label, detail }, members, now, byPriority, folded, forced, snooze, short) {
     const toggle = (_e, cx) => {
       cx.stop_propagation();
       saveHelperChoices({ ...helperChoices(), [a.address]: !folded });
@@ -215,7 +243,9 @@ export class AgentList {
     const machine = a.address.includes("/") ? a.address.split("/")[0] : this.host;
     const pic = appIcon(a.program, 15, t);
     const full = byPriority || a.pinned;
-    const title = full ? a.space_name || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+    const tag = full ? spaceTag(a, detail, short) : null;
+    const title = full ? tag.lead || label : detail ?? (/^\d+$/.test(label) ? a.program?.name || label : label);
+    const host = full ? machineTag(t, a, short, machine) : null;
     const helperStatus = members.reduce((top, kid) => urgency(kid.status) > urgency(top) ? kid.status : top, null);
     return h_flex().id(`agent-${a.address}`).h(30).px(8).gap(7).rounded(7).flex_none().items_center()
       .when(a.focused, el => el.bg(t.selected))
@@ -229,11 +259,15 @@ export class AgentList {
       .on_click(() => run("pane.focus", { pane: a.pane }))
       .when(Boolean(pic), el => el.child(div().id(`agent-icon-${a.address}`).flex_none().child(pic)
         .when(members.length > 0 && !forced, icon => icon.on_click(toggle))))
-      .child(h_flex().flex_1().min_w(0).items_center().gap(5)
-        .child(div().min_w(0).max_w(full && detail ? 112 : 200).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
-        .when(full && Boolean(detail), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`· ${detail}`))))
+      .child(h_flex().flex_1().min_w(0).items_center().gap(6)
+        .child(div().flex_1().min_w(0).truncate().text_color(a.status === "idle" && !a.focused ? t.muted : t.foreground).child(title))
+        .when(Boolean(tag && (tag.repo || tag.tree !== null)), el => el.child(h_flex().flex_none().max_w(110).min_w(0).items_center().gap(1)
+          .text_size(11).text_color(t.dim)
+          .when(Boolean(tag.repo), el => el.child(div().flex_none().child(tag.repo)))
+          .when(tag.tree !== null, el => el.child(svg("mods/workspace-chrome/branch.svg").size(11).flex_none())
+            .when(Boolean(tag.tree), el => el.child(div().min_w(0).truncate().child(tag.tree)))))))
       // In grouped mode the space header names the machine; pinned rows sit under "Pinned", so they keep it.
-      .when(Boolean(machine) && full, el => el.child(div().text_size(10).text_color(t.dim).child(machine)))
+      .when(Boolean(host), el => el.child(host))
       .when(members.length > 0, el => el.child(h_flex().id(`helper-fold-${a.address}`).gap(2).flex_none().items_center()
         .text_size(11.5).text_color(folded ? t[helperStatus] ?? t.dim : t.dim)
         .when(!forced, btn => btn.h(18).px(3).rounded(4).cursor_pointer()
@@ -261,6 +295,17 @@ export class AgentList {
           .child(svg(`mods/workspace-chrome/${a.pinned ? "pin-off" : "pin"}.svg`).size(13))))
       .when(this.hovered !== a.address, el => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(duration)))
       .child(mark(t, a.status, byPriority && !a.pinned));
+  }
+
+  // A grouped header's space: the repo's short name, a branch icon and the whole worktree part.
+  spaceHeading(t, a, short) {
+    const g = short.git[a.space];
+    if (!g?.linked) return div().font_medium().min_w(0).truncate().child(a.space_name);
+    const repo = short.repos.get(g.repo) ?? "";
+    return h_flex().min_w(0).gap(1).items_center().font_medium()
+      .when(Boolean(repo), el => el.child(div().flex_none().child(repo)))
+      .child(svg("mods/workspace-chrome/branch.svg").size(11).flex_none())
+      .child(div().min_w(0).truncate().child(worktreePart(a.space_name, g)));
   }
 
   subRow(t, parent, { terminal: k, status, lines }, shown, listed, byPriority) {
@@ -341,6 +386,23 @@ export class AgentList {
       .child(mark(t, a.status, true))));
 
     const titles = labelsFor(ordered.map(({ agent }) => agent));
+    const git = shared(SPACE_GIT) ?? {};
+    // A worktree part is compared with the other worktrees of its repo.
+    const parts = new Map();
+    for (const s of spaces()) {
+      const g = git[s.id];
+      if (!g?.linked) continue;
+      if (!parts.has(g.repo)) parts.set(g.repo, new Set());
+      parts.get(g.repo).add(worktreePart(s.name, g));
+    }
+    // Short tags compare every repo and every known machine, not only the rows shown, so a tag
+    // does not change when an agent comes or goes. A set of one gives "" (no tag).
+    const short = {
+      git,
+      repos: shorten([...new Set(spaces().map(s => git[s.id]?.repo ?? s.name))]),
+      trees: new Map([...parts].map(([repo, names]) => [repo, shorten([...names])])),
+      machines: shorten([...new Set([this.host, ...machines().filter(m => !m.temporary).map(m => m.name ?? this.host)])], 4),
+    };
     const shown = focused()?.agent;
     const groups = pinned.length ? [{ id: "pinned", label: "Pinned", members: pinned }] : [];
     for (const item of [...rest, ...snoozed]) {
@@ -348,14 +410,15 @@ export class AgentList {
       const section = item.snoozed ? "snoozed" : state ?? "idle";
       const id = byPriority ? `status-${section}` : `space-${agent.space}`;
       if (groups.at(-1)?.id === id) groups.at(-1).members.push(item);
-      else groups.push({ id, label: byPriority ? sections[section] : `${agent.space_name} · ${agent.address.includes("/") ? agent.address.split("/")[0] : this.host}`, members: [item], state: byPriority ? section : null });
+      else groups.push({ id, label: byPriority ? sections[section] : agent.space_name, space: byPriority ? null : agent, members: [item], state: byPriority ? section : null });
     }
-    return groups.flatMap(({ id, label, members, state }) => {
+    return groups.flatMap(({ id, label, space, members, state }) => {
       const idle = state === "idle" || state === "snoozed";
       const open = state === "snoozed" ? this.snoozedOpen : idle ? this.idleOpen : !this.folded.has(id);
       const top = members.reduce((top, { agent }) => urgency(agent.status) > urgency(top) ? agent.status : top, null);
       const header = h_flex().id(`agent-section-${id}`).mt(4).h(26).px(8).gap(7).flex_none().items_center().text_size(11.5)
-        .text_color(idle ? t.muted : t[state] ?? t.dim).child(div().font_medium().truncate().child(label))
+        .text_color(idle ? t.muted : t[state] ?? t.dim)
+        .child(space ? this.spaceHeading(t, space, short) : div().font_medium().truncate().child(label))
         .when(byPriority || !open, el => el.child(div().text_color(t.dim).child(String(members.length))))
         .rounded(7).hover(s => s.bg(t.hover)).cursor_pointer()
         .on_click((_e, cx) => {
@@ -370,6 +433,8 @@ export class AgentList {
           cx.notify();
         })
         .child(div().flex_1())
+        // The machine sits apart from the space name, so a long name cannot push it out.
+        .when(Boolean(space), el => el.child(machineTag(t, space, short, space?.address.includes("/") ? space.address.split("/")[0] : this.host)))
         .when(!open && !byPriority && top && top !== "idle", el => el.child(mark(t, top, true)))
         .when(!open || idle, el => el.child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(13).text_color(t.dim)));
       const choices = helperChoices();
@@ -378,7 +443,7 @@ export class AgentList {
         const forced = kids.some(k => k.status === "blocked");
         // Until the person chooses, the layout's option decides; a helper that needs you always shows.
         const folded = (choices[a.address] ?? layoutOptions().helpers === "folded") && !forced;
-        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, snooze),
+        return [this.row(t, a, titles.get(a.address), kids, now, byPriority, folded, forced, snooze, short),
           ...(folded ? [] : kids.map(k => this.subRow(t, a.address, k, shown, listed, byPriority)))];
       }) : [])];
     });

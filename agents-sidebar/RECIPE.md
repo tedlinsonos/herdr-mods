@@ -1,8 +1,9 @@
 # Agents sidebar
 
 The default Herdr window, with two changes to the Agents list in the
-sidebar, and a tab count in the Spaces list. Each agent shows the machine it runs on, so that spaces with the
-same name on two machines are easy to tell apart. In priority view, you can
+sidebar, and a tab count in the Spaces list. Each agent row leads with its
+own label, then short tags for its space and machine, so that agents in
+similar spaces are easy to tell apart. In priority view, you can
 snooze an idle agent: it moves to a folded "Snoozed" section and stays
 there until the agent changes state. A space or tab where all agents are
 snoozed shows a clock. The tab bar shows the machine of the
@@ -51,13 +52,27 @@ and the diff colors:
   `+` or `−` follows the line number. The shipped tint (9%) made the two
   kinds of line look the same, mostly with protan color vision.
 
-- **Machine label.** Each agent row shows the name of its machine at the
-  right of the title: 10 pt, theme `dim` color. Agents on this computer
-  show this computer's hostname (`local` until `hostname` replies). The
-  row tooltip is `<space> · <detail> · <machine>`.
-- **Grouped by space.** Each space header is `<space> · <machine>`. The rows
-  under a space header do not show the machine label. Rows under "Pinned"
-  still show it, because that header names no machine.
+- **Row (priority view and pinned rows).** The label leads: the session or
+  tab label, else the worktree part of the space, else the space name. It
+  is the only part that truncates. After it, in theme `dim`:
+  - the space tag (11 pt): the repo's short name, then `branch.svg` (11 px)
+    and the worktree's short name for a linked worktree. The worktree part
+    is left out when the label already says it. A plain repo with no label
+    of its own shows no tag;
+  - the machine tag (10.5 pt): `monitor.svg` (this computer) or
+    `server.svg` (remote), 10 px, and the machine's short name;
+  - the age and the status mark, as before.
+  The row tooltip is `<space> · <detail> · <machine>`, with full names.
+- **Short names.** `shorten()` compares all names of one kind and keeps the
+  part that tells each apart (`user-p358` → `p358`, `pdsw-tools-trafjam` →
+  `trafjam`, a serial → `…9AB`). The sets are every repo, the worktrees of
+  each repo, and every known machine (this computer too), not only the rows
+  shown, so a tag does not change when an agent comes or goes. A set of one
+  gives no tag. A whole part is at most 8 characters, 4 for a machine.
+- **Grouped by space.** Each space header is the space (`s2` + `branch.svg`
+  + the whole worktree part for a worktree), then the machine tag at the
+  right, which never shrinks. The rows under a space header show only their
+  label.
 - **Snoozed section (priority view).** A section "Snoozed" with a count is
   at the bottom of the list, after "Idle". It has the same look as "Idle"
   (theme `muted` header, a chevron). It starts folded.
@@ -131,7 +146,15 @@ and the diff colors:
   `mods/agents-sidebar/spaces.js`: `space.new` with `folder: ""` is home;
   with no folder, it is the focused folder, and `"~"` fails. The heading "+"
   is in `spaceList()` in `main.js`, and reads `SpaceList.hasRemote`.
-- `herdr` functions: `agents`, `terminals`, `exec`, `hc`, `setAgentOrder`.
+- The short names are in `mods/agents-sidebar/shorten.js`, a pure module
+  with no `herdr` imports. Its answer key is `tests/shorten.test.mjs`:
+  `node --test 'agents-sidebar/tests/*.test.mjs'` from the repo root.
+- The row tags need each space's git repo. `ordered()` in `spaces.js` sets
+  the shared key `agents-sidebar.spaceGit` (space id → `{repo, linked,
+  branch}`), only when it changes, and `rows()` in `agents.js` reads it.
+  `spaceTag()`, `machineTag()` and `spaceHeading()` draw the tags.
+- `herdr` functions: `agents`, `terminals`, `machines`, `exec`, `hc`,
+  `shared`, `setShared`, `setAgentOrder`.
 - `herdr-app do mod.clone '{"name":"sheet-tabs","as":"agents-tabs"}'`, then
   change the layout's `"mod": "sheet-tabs"` block to `"agents-tabs"`. The
   changes are in `mods/agents-tabs/main.js`, class `Tabs`:
@@ -164,6 +187,11 @@ and the diff colors:
 - An agent's address has a `<machine>/` prefix only when it is remote. Use
   the prefix for the machine name, and the hostname for no prefix.
 - `rows()` has no `cx`. Call `hc()` as a promise there, not in `cx.spawn`.
+- The spaces and agents parts are separate copies of the mod and do not see
+  each other's module state: pass data through `setShared`. Each
+  `setShared` re-renders every mod, so set only a change.
+- The Spaces list asks git only while the window is visible. After a mod
+  reload, the space tags show plain names until the window is up.
 - An agent with `since: null` (older remote cores) gets no snooze button:
   an empty label means "not snoozed", so there is no value to compare.
 - The mod's `localStorage` belongs to the mod's name. A rename resets the
@@ -182,8 +210,9 @@ and the diff colors:
 - The tab bar shows this computer's hostname for a local space, and the
   machine name for a remote space.
 - `herdr-app status` shows `"layout": "agents-sidebar"`.
-- In priority view, local rows show this computer's hostname and remote
-  rows show their machine.
+- `node --test 'agents-sidebar/tests/*.test.mjs'` passes.
+- In priority view, a worktree row with its own label shows `s2` and the
+  branch icon, and the machine tag (`lap`, `p358`).
 - A space with two or more tabs shows the layers icon and its count; a
   space with one tab shows none.
 - Focus a terminal in a folder, then click the "+" of its machine: the new
@@ -193,8 +222,8 @@ and the diff colors:
   A, and "New worktree…" uses A's repo. `ctrl-shift-t` starts in B.
 - The Spaces heading has no "+" when there are remote machines and the
   sidebar is wide; it has one in the rail.
-- In grouped view, each header is `<space> · <machine>`, and only pinned
-  rows show a machine label.
+- In grouped view, each header shows its machine tag at the right, also for
+  a long space name, and only pinned rows show tags.
 - Snooze an idle agent: it moves to "Snoozed", and
   `hc get <address> --json | jq '.labels["herdr.snoozed"]'` shows its
   `since` (`hc ls` does not show labels).

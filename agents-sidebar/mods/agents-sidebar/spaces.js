@@ -52,6 +52,9 @@ const repoName = (common) => {
   const own = base(common);
   return own === ".bare" ? base(common.slice(0, -own.length - 1)) : own.replace(/\.git$/, "");
 };
+// Shared key: space id -> { repo, linked, branch }, for the Agents list's tags. The agents part
+// is another copy of this mod and does not see this copy's module state.
+export const SPACE_GIT = "agents-sidebar.spaceGit";
 // Changes made outside Herdr (an editor's save, a commit in another app): looked
 // for this often, in repos the list shows, while the window is in front.
 const FALLBACK = 60000;
@@ -377,6 +380,13 @@ export class SpaceList {
         this.shown.add(w.id);
       return { w, i, g: this.git[key] ?? null };
     });
+    // Each set re-renders every mod, so set only a change.
+    const known = Object.fromEntries(list.filter(r => r.g).map(({ w, g }) => [w.id, { repo: g.name, linked: g.linked, branch: g.branch }]));
+    const text = JSON.stringify(known);
+    if (text !== this.sharedGit) {
+      this.sharedGit = text;
+      setShared(SPACE_GIT, known);
+    }
     const mains = new Set(list.filter((r) => r.g && !r.g.linked).map((r) => r.g.repo));
     const nested = (r) => r.g?.linked && mains.has(r.g.repo);
     const worktrees = new Map();
